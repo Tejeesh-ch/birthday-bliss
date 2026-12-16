@@ -1,22 +1,36 @@
 
 const express = require("express");
 const cors = require("cors");
+const path = require("path");
 const db = require("./database");
 
 const app = express();
-
-// Use the hosting platform's port, or 3000 locally
 const PORT = process.env.PORT || 3000;
+
+const frontendPath = path.join(__dirname, "..");
 
 app.use(cors());
 app.use(express.json());
 
-// Home route
+// Serve the website
 app.get("/", (req, res) => {
-    res.send("Birthday Bliss Guest Registration API is running!");
+    res.sendFile(path.join(frontendPath, "index.html"));
 });
 
-// Register a guest
+app.get("/style.css", (req, res) => {
+    res.sendFile(path.join(frontendPath, "style.css"));
+});
+
+app.get("/script.js", (req, res) => {
+    res.sendFile(path.join(frontendPath, "script.js"));
+});
+
+// API health check
+app.get("/health", (req, res) => {
+    res.send("Birthday Bliss API is running!");
+});
+
+// Guest registration
 app.post("/api/guests", (req, res) => {
     const { name, email } = req.body;
 
@@ -51,7 +65,7 @@ app.post("/api/guests", (req, res) => {
     }
 });
 
-// Get all registered guests
+// Get guests
 app.get("/api/guests", (req, res) => {
     const guests = db.prepare(
         "SELECT * FROM guests ORDER BY id DESC"
@@ -60,7 +74,7 @@ app.get("/api/guests", (req, res) => {
     res.json(guests);
 });
 
-// Get total guest count
+// Guest count
 app.get("/api/guests/count", (req, res) => {
     const result = db.prepare(
         "SELECT COUNT(*) AS total FROM guests"
@@ -69,7 +83,6 @@ app.get("/api/guests/count", (req, res) => {
     res.json(result);
 });
 
-// Start server
 app.listen(PORT, "0.0.0.0", () => {
-    console.log(`Birthday Bliss server running on port ${PORT}`);
+    console.log(`Birthday Bliss running on port ${PORT}`);
 });

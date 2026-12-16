@@ -1,9 +1,7 @@
 
 // BACKEND API
-// Local address for development.
-// We will configure the public backend URL during deployment.
-const API_URL =
-    window.BIRTHDAY_API_URL || "http://localhost:3000/api/guests";
+// Uses the same domain as the hosted website.
+const API_URL = "/api/guests";
 
 // EVENT SETTINGS
 const birthdayName = document.getElementById("birthdayName");
