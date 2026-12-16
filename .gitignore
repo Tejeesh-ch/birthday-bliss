@@ -1,0 +1,4 @@
+node_modules/
+backend/guests.db
+.env
+.DS_Store

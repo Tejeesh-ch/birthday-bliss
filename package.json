@@ -1,0 +1,24 @@
+
+{
+  "name": "birthday-bliss",
+  "version": "1.0.0",
+  "description": "Birthday Bliss - Digital Birthday Invitation Website",
+  "main": "backend/server.js",
+  "scripts": {
+    "start": "node backend/server.js",
+    "dev": "node backend/server.js"
+  },
+  "keywords": [
+    "birthday",
+    "invitation",
+    "website"
+  ],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "better-sqlite3": "^13.2.0",
+    "cors": "^2.8.6",
+    "express": "^5.3.0"
+  }
+}
