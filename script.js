@@ -1,9 +1,15 @@
 
+// ========================================
 // BACKEND API
-// Uses the same domain as the hosted website.
-const API_URL = "/api/guests";
+// ========================================
 
+const API_URL = "/api/guests";
+const EVENT_API_URL = "/api/event";
+
+// ========================================
 // EVENT SETTINGS
+// ========================================
+
 const birthdayName = document.getElementById("birthdayName");
 const eventDate = document.getElementById("eventDate");
 const eventTime = document.getElementById("eventTime");
@@ -25,7 +31,14 @@ const defaultEvent = {
 
 let currentEvent = { ...defaultEvent };
 
+// The administrator key is requested when saving.
+// Never place your actual key in this public JavaScript file.
+let adminKey = null;
+
+// ========================================
 // FORMAT DATE
+// ========================================
+
 function formatDate(dateString) {
     if (!dateString) return "Date not selected";
 
@@ -38,14 +51,17 @@ function formatDate(dateString) {
     });
 }
 
+// ========================================
 // FORMAT TIME
+// ========================================
+
 function formatTime(timeString) {
     if (!timeString) return "Time not selected";
 
     const [hours, minutes] = timeString.split(":");
     const date = new Date();
 
-    date.setHours(Number(hours), Number(minutes));
+    date.setHours(Number(hours), Number(minutes), 0, 0);
 
     return date.toLocaleTimeString("en-IN", {
         hour: "numeric",
@@ -54,21 +70,11 @@ function formatTime(timeString) {
     });
 }
 
-// LOAD EVENT SETTINGS
-function loadEventSettings() {
-    try {
-        const savedEvent = localStorage.getItem("birthdayBlissEvent");
+// ========================================
+// DISPLAY EVENT SETTINGS
+// ========================================
 
-        if (savedEvent) {
-            currentEvent = {
-                ...defaultEvent,
-                ...JSON.parse(savedEvent)
-            };
-        }
-    } catch (error) {
-        console.error("Could not load settings:", error);
-    }
-
+function displayEventSettings() {
     birthdayName.value = currentEvent.name;
     eventDate.value = currentEvent.date;
     eventTime.value = currentEvent.time;
@@ -79,8 +85,42 @@ function loadEventSettings() {
     updateInvitation();
 }
 
-// SAVE EVENT SETTINGS
-saveEventSettings.addEventListener("click", function () {
+// ========================================
+// LOAD SHARED EVENT SETTINGS
+// ========================================
+
+async function loadEventSettings() {
+    try {
+        const response = await fetch(EVENT_API_URL);
+
+        if (!response.ok) {
+            throw new Error("Could not load shared event.");
+        }
+
+        const savedEvent = await response.json();
+
+        currentEvent = savedEvent
+            ? { ...defaultEvent, ...savedEvent }
+            : { ...defaultEvent };
+
+        displayEventSettings();
+
+    } catch (error) {
+        console.error("Event loading error:", error);
+
+        currentEvent = { ...defaultEvent };
+        displayEventSettings();
+
+        settingsMessage.textContent =
+            "Unable to load shared event details. Please try again.";
+    }
+}
+
+// ========================================
+// SAVE SHARED EVENT SETTINGS - ADMIN ONLY
+// ========================================
+
+saveEventSettings.addEventListener("click", async function () {
 
     if (
         !birthdayName.value.trim() ||
@@ -103,7 +143,7 @@ saveEventSettings.addEventListener("click", function () {
         return;
     }
 
-    currentEvent = {
+    const newEvent = {
         name: birthdayName.value.trim(),
         date: eventDate.value,
         time: eventTime.value,
@@ -112,24 +152,63 @@ saveEventSettings.addEventListener("click", function () {
         message: eventMessage.value.trim()
     };
 
-    try {
-        localStorage.setItem(
-            "birthdayBlissEvent",
-            JSON.stringify(currentEvent)
+    if (!adminKey) {
+        adminKey = window.prompt(
+            "Enter your administrator key to save event details:"
         );
+    }
 
+    if (!adminKey) {
+        settingsMessage.textContent =
+            "Administrator access is required to save changes.";
+        return;
+    }
+
+    settingsMessage.textContent = "Saving event details...";
+    saveEventSettings.disabled = true;
+
+    try {
+        const response = await fetch(EVENT_API_URL, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "x-admin-key": adminKey
+            },
+            body: JSON.stringify(newEvent)
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            if (response.status === 403) {
+                adminKey = null;
+            }
+
+            throw new Error(
+                result.message || "Unable to save event details."
+            );
+        }
+
+        currentEvent = newEvent;
         updateInvitation();
 
         settingsMessage.textContent =
-            "Your invitation details have been saved!";
+            "Your shared invitation details have been saved!";
 
     } catch (error) {
-        settingsMessage.textContent =
-            "Unable to save your settings.";
+        console.error("Event saving error:", error);
+
+        settingsMessage.textContent = error.message;
+
+    } finally {
+        saveEventSettings.disabled = false;
     }
 });
 
+// ========================================
 // GOOGLE MAPS PREVIEW AND DIRECTIONS
+// ========================================
+
 function updateDirections() {
 
     const button = document.getElementById("venueDirections");
@@ -163,7 +242,10 @@ function updateDirections() {
     }
 }
 
+// ========================================
 // UPDATE INVITATION
+// ========================================
+
 function updateInvitation() {
 
     document.getElementById("cardBirthdayName").textContent =
@@ -200,7 +282,10 @@ function updateInvitation() {
     updateCountdown();
 }
 
+// ========================================
 // COUNTDOWN
+// ========================================
+
 function updateCountdown() {
 
     if (!currentEvent.date || !currentEvent.time) {
@@ -240,7 +325,10 @@ function updateCountdown() {
 
 setInterval(updateCountdown, 1000);
 
+// ========================================
 // WHATSAPP SHARING
+// ========================================
+
 document.getElementById("shareInvitation").addEventListener("click", function () {
 
     if (
@@ -286,7 +374,10 @@ ${websiteLink}
     );
 });
 
+// ========================================
 // COPY INVITATION LINK
+// ========================================
+
 document.getElementById("copyInvitationLink").addEventListener("click", async function () {
 
     const message = document.getElementById("invitationMessage");
@@ -304,13 +395,17 @@ document.getElementById("copyInvitationLink").addEventListener("click", async fu
     }
 });
 
+// ========================================
 // GUEST REGISTRATION
+// ========================================
+
 const guestForm = document.getElementById("guestForm");
 const registrationMessage = document.getElementById("registrationMessage");
 const guestCount = document.getElementById("guestCount");
 const guestListContainer = document.getElementById("guestListContainer");
 
 // LOAD GUESTS
+
 async function loadGuests() {
     try {
         const response = await fetch(API_URL);
@@ -349,6 +444,7 @@ async function loadGuests() {
 }
 
 // LOAD GUEST COUNT
+
 async function loadGuestCount() {
     try {
         const response = await fetch(`${API_URL}/count`);
@@ -369,6 +465,7 @@ async function loadGuestCount() {
 }
 
 // REGISTER GUEST
+
 guestForm.addEventListener("submit", async function (event) {
 
     event.preventDefault();
@@ -405,6 +502,9 @@ guestForm.addEventListener("submit", async function (event) {
     }
 });
 
+// ========================================
 // START WEBSITE
+// ========================================
+
 loadEventSettings();
 loadGuests();
